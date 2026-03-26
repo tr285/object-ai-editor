@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>AI Object Editor</title>
+</head>
+<body>
+
+<h2>📸 Camera</h2>
+
+<video id="video" width="300" autoplay></video>
+<br>
+<button onclick="capture()">Capture</button>
+
+<h3>Command</h3>
+<input type="text" id="command" placeholder="make it red">
+
+<br><br>
+<button onclick="send()">Send</button>
+
+<h3>Result</h3>
+<img id="result" width="300"/>
+
+<script>
+let capturedBlob = null;
+
+navigator.mediaDevices.getUserMedia({ video: true })
+  .then(stream => {
+    document.getElementById("video").srcObject = stream;
+  });
+
+function capture() {
+  const video = document.getElementById("video");
+  const canvas = document.createElement("canvas");
+
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+
+  canvas.getContext("2d").drawImage(video, 0, 0);
+
+  canvas.toBlob(blob => {
+    capturedBlob = blob;
+    alert("Captured!");
+  });
+}
+
+async function send() {
+  const command = document.getElementById("command").value;
+
+  const formData = new FormData();
+  formData.append("file", capturedBlob, "image.png");
+  formData.append("command", command);
+
+  const res = await fetch("http://127.0.0.1:8000/process/", {
+    method: "POST",
+    body: formData
+  });
+
+  const data = await res.json();
+
+  document.getElementById("result").src =
+    data.output_image + "?" + new Date().getTime();
+}
+</script>
+
+</body>
+</html>
