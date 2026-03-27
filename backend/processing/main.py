@@ -1,43 +1,51 @@
 from fastapi import FastAPI, UploadFile, Form
-import shutil
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+import shutil, os
+from datetime import datetime
 
 from backend.detection.yolo_model import detect_object
 from backend.processing.crop import crop_object
 from backend.processing.modify import apply_color
-from backend.nlp.command_parser import parse_command
 from backend.rag.rag_engine import interpret_command
-import json
-
-rag_output = interpret_command(command)
-
-print("RAG OUTPUT:", rag_output)  # debug
-
-try:
-    action = json.loads(rag_output)
-except:
-    action = {}
+from backend.pipeline.producer import send_event
+from backend.dashboard import router as dashboard_router
 
 app = FastAPI()
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.mount("/images", StaticFiles(directory="images"), name="images")
+app.include_router(dashboard_router)
+
+os.makedirs("images/input", exist_ok=True)
+os.makedirs("images/output", exist_ok=True)
+
 @app.post("/process/")
-async def process_image(file: UploadFile, command: str = Form(...)):
-    input_path = f"images/input/{file.filename}"
+async def process(file: UploadFile, command: str = Form(...)):
+    path = f"images/input/{file.filename}"
 
-    with open(input_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+    with open(path, "wb") as f:
+        shutil.copyfileobj(file.file, f)
 
-    results = detect_object(input_path)
-    cropped_path = crop_object(input_path, results)
-    rag_output = interpret_command(command)
+    results = detect_object(path)
+    cropped = crop_object(path, results)
 
-try:
-    action = json.loads(rag_output)
-except:
-    action = {}
+    action = interpret_command(command)
 
-    if "color" in action:
-        output_path = apply_color(cropped_path, action)
-    else:
-        output_path = cropped_path
+    output = apply_color(cropped, action)
 
-    return {"output_image": output_path}
+    event = {
+        "command": command,
+        "output": output,
+        "timestamp": str(datetime.now())
+    }
+
+    send_event(event)
+
+    return {"output_image": f"http://127.0.0.1:8000/{output}"}

@@ -1,6 +1,8 @@
 fastapi
 uvicorn
 opencv-python
-ultralytics
 numpy
-pillow
+ultralytics
+kafka-python
+sqlalchemy
+psycopg2-binary

@@ -11,7 +11,7 @@ def crop_object(image_path, results):
     x1, y1, x2, y2 = map(int, boxes[0])
     cropped = img[y1:y2, x1:x2]
 
-    output_path = "images/output/cropped.png"
-    cv2.imwrite(output_path, cropped)
+    path = "images/output/cropped.png"
+    cv2.imwrite(path, cropped)
 
-    return output_path
+    return path
